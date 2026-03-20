@@ -2,401 +2,880 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>会議サバイバル | リス丸ゲーム</title>
   <meta property="og:title" content="会議サバイバル">
   <meta property="og:description" content="1時間の会議を生き残れるか。正論を言うと死ぬ。">
   <meta property="og:url" content="https://meeting-survival.vercel.app">
+  <meta property="og:image" content="https://meeting-survival.vercel.app/ogp.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="会議サバイバル">
+  <meta name="twitter:description" content="1時間の会議を生き残れるか。正論を言うと死ぬ。">
+  <meta name="twitter:image" content="https://meeting-survival.vercel.app/ogp.png">
   <style>
+    @font-face {
+      font-family: 'DotGothic16';
+      src: url('https://fonts.googleapis.com/css2?family=DotGothic16&display=swap');
+    }
+    @import url('https://fonts.googleapis.com/css2?family=DotGothic16&display=swap');
+
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
-      font-family: 'Helvetica Neue', Arial, 'Hiragino Sans', sans-serif;
-      background: #1a1a2e;
-      color: #e0e0e0;
+      font-family: 'DotGothic16', monospace;
+      background: #000;
+      color: #fff;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 0;
+      image-rendering: pixelated;
+      overflow: hidden;
     }
 
     #game-container {
       width: 100%;
       max-width: 480px;
-      background: #16213e;
-      border-radius: 8px;
-      padding: 32px 20px;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      height: 100vh;
+      max-height: 720px;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      position: relative;
     }
 
-    .screen { display: none; }
-    .screen.active { display: block; animation: fadeIn 0.4s ease-out; }
+    .screen { display: none; width: 100%; height: 100%; flex-direction: column; }
+    .screen.active { display: flex; }
 
-    /* Title */
-    .title-screen { text-align: center; }
-    .title-screen h1 {
-      font-size: 28px;
-      color: #e94560;
-      margin-bottom: 8px;
-      letter-spacing: 2px;
-    }
-    .title-screen .subtitle {
-      font-size: 13px;
-      color: #808080;
-      margin-bottom: 24px;
-    }
-    .title-screen .desc {
-      font-size: 13px;
-      color: #a0a0a0;
-      text-align: left;
-      line-height: 1.8;
-      margin-bottom: 28px;
+    /* ========== RPG MAP VIEW (top half) ========== */
+    .map-view {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: #2a2a3a;
+      min-height: 280px;
     }
 
-    .btn-start {
-      width: 100%;
-      padding: 16px;
-      background: #e94560;
-      color: #1a1a2e;
-      border: none;
-      border-radius: 6px;
-      font-size: 15px;
-      font-weight: bold;
-      cursor: pointer;
-      transition: all 0.2s;
+    /* Floor tiles */
+    .floor {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background:
+        repeating-conic-gradient(#2a2a3a 0% 25%, #252535 0% 50%)
+        0 0 / 32px 32px;
+    }
+
+    /* Walls */
+    .wall-top {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 48px;
+      background: linear-gradient(180deg, #4a3a2a 0%, #3a2a1a 60%, #2a1a0a 100%);
+      border-bottom: 4px solid #1a0a00;
+    }
+
+    /* Whiteboard */
+    .wb {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 96px;
+      height: 32px;
+      background: #c8d8c8;
+      border: 3px solid #888;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      color: #446;
       letter-spacing: 1px;
     }
-    .btn-start:hover { background: #f05a72; }
-    .btn-start:active { transform: scale(0.97); }
 
-    /* Game */
-    .game-header {
+    /* Window on wall */
+    .wall-window {
+      position: absolute;
+      top: 8px;
+      width: 28px;
+      height: 28px;
+      background: #446688;
+      border: 3px solid #666;
+    }
+    .wall-window.left { left: 24px; }
+    .wall-window.right { right: 24px; }
+    .wall-window::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 50%;
+      width: 3px; height: 100%;
+      background: #666;
+      transform: translateX(-50%);
+    }
+
+    /* Meeting table (large, center) */
+    .table {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 160px;
+      height: 72px;
+      background: #5a3a1a;
+      border: 3px solid #3a2a0a;
+      border-radius: 6px;
+    }
+    .table::after {
+      content: '';
+      position: absolute;
+      top: 4px; left: 8px; right: 8px;
+      height: 3px;
+      background: #6a4a2a;
+      border-radius: 2px;
+    }
+
+    /* Papers/items on table */
+    .table-item {
+      position: absolute;
+      background: #ddd;
+      border: 1px solid #999;
+    }
+    .table-paper1 { width: 12px; height: 16px; top: 14px; left: 20px; transform: rotate(-5deg); }
+    .table-paper2 { width: 12px; height: 16px; top: 16px; left: 40px; transform: rotate(3deg); }
+    .table-paper3 { width: 10px; height: 14px; top: 12px; right: 30px; background: #adf; transform: rotate(-2deg); }
+    .table-cup { width: 8px; height: 10px; top: 18px; right: 14px; background: #eee; border-radius: 0 0 3px 3px; border: 2px solid #bbb; }
+
+    /* ===== PIXEL CHARACTERS ===== */
+    .char {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: all 0.3s;
+      z-index: 5;
+    }
+
+    /* 16x24 pixel character using box-shadow */
+    .char-sprite {
+      width: 4px;
+      height: 4px;
+      position: relative;
+    }
+
+    /* Character label */
+    .char-label {
+      font-size: 10px;
+      color: #fff;
+      text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    /* Speaking indicator - bouncing arrow */
+    .speak-arrow {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 8px solid #e94560;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .char.speaking .speak-arrow {
+      opacity: 1;
+      animation: arrowBounce 0.6s ease-in-out infinite;
+    }
+    @keyframes arrowBounce {
+      0%, 100% { top: -20px; }
+      50% { top: -14px; }
+    }
+
+    /* Idle bob */
+    .char.idle {
+      animation: charBob 2.5s ease-in-out infinite;
+    }
+    @keyframes charBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    /* Character positions around the table */
+    .pos-top    { top: 54px; left: 50%; margin-left: -16px; }
+    .pos-bottom { bottom: 20px; left: 50%; margin-left: -16px; }
+    .pos-left   { top: 50%; left: 36px; margin-top: -16px; }
+    .pos-right  { top: 50%; right: 36px; margin-top: -16px; }
+    .pos-bl     { bottom: 28px; left: 80px; }
+    .pos-br     { bottom: 28px; right: 80px; }
+
+    /* ===== KACHO (課長) - dark suit, glasses ===== */
+    .sprite-kacho {
+      box-shadow:
+        /* Hair (black) */
+        4px 0 #222, 8px 0 #222, 12px 0 #222, 16px 0 #222,
+        0px 4px #222, 4px 4px #222, 8px 4px #222, 12px 4px #222, 16px 4px #222, 20px 4px #222,
+        /* Face */
+        4px 8px #e8b878, 8px 8px #e8b878, 12px 8px #e8b878, 16px 8px #e8b878,
+        0px 8px #222,  20px 8px #222,
+        /* Eyes (glasses) */
+        4px 12px #336, 8px 12px #e8b878, 12px 12px #336, 16px 12px #e8b878,
+        0px 12px #e8b878, 20px 12px #e8b878,
+        /* Mouth */
+        4px 16px #e8b878, 8px 16px #c66, 12px 16px #c66, 16px 16px #e8b878,
+        0px 16px #e8b878, 20px 16px #e8b878,
+        /* Body (dark suit) */
+        0px 20px #e8b878, 20px 20px #e8b878, 4px 20px #334, 8px 20px #445, 12px 20px #445, 16px 20px #334,
+        0px 24px #334, 4px 24px #334, 8px 24px #445, 12px 24px #445, 16px 24px #334, 20px 24px #334,
+        0px 28px #334, 4px 28px #445, 8px 28px #556, 12px 28px #556, 16px 28px #445, 20px 28px #334,
+        4px 32px #334, 8px 32px #445, 12px 32px #445, 16px 32px #334;
+    }
+
+    /* ===== BUCHO (部長) - bigger, brown suit ===== */
+    .sprite-bucho {
+      box-shadow:
+        /* Hair (thinning) */
+        4px 0 #444, 8px 0 #444, 12px 0 #444, 16px 0 #444,
+        0px 4px #444, 4px 4px #d8a868, 8px 4px #444, 12px 4px #444, 16px 4px #d8a868, 20px 4px #444,
+        /* Face */
+        4px 8px #d8a868, 8px 8px #d8a868, 12px 8px #d8a868, 16px 8px #d8a868,
+        0px 8px #d8a868, 20px 8px #d8a868,
+        /* Eyes */
+        4px 12px #223, 8px 12px #d8a868, 12px 12px #223, 16px 12px #d8a868,
+        0px 12px #d8a868, 20px 12px #d8a868,
+        /* Mouth */
+        4px 16px #d8a868, 8px 16px #d8a868, 12px 16px #d8a868, 16px 16px #d8a868,
+        0px 16px #d8a868, 20px 16px #d8a868,
+        /* Body (brown) */
+        0px 20px #d8a868, 20px 20px #d8a868, 4px 20px #543, 8px 20px #654, 12px 20px #654, 16px 20px #543,
+        0px 24px #543, 4px 24px #543, 8px 24px #654, 12px 24px #654, 16px 24px #543, 20px 24px #543,
+        0px 28px #543, 4px 28px #654, 8px 28px #765, 12px 28px #765, 16px 28px #654, 20px 28px #543,
+        4px 32px #543, 8px 32px #654, 12px 32px #654, 16px 32px #543;
+    }
+
+    /* ===== SENPAI (先輩) - green-ish ===== */
+    .sprite-senpai {
+      box-shadow:
+        /* Hair */
+        4px 0 #333, 8px 0 #333, 12px 0 #333, 16px 0 #333,
+        0px 4px #333, 4px 4px #333, 8px 4px #333, 12px 4px #333, 16px 4px #333, 20px 4px #333,
+        /* Face */
+        4px 8px #e8c898, 8px 8px #e8c898, 12px 8px #e8c898, 16px 8px #e8c898,
+        0px 8px #333, 20px 8px #333,
+        /* Eyes */
+        4px 12px #234, 8px 12px #e8c898, 12px 12px #234, 16px 12px #e8c898,
+        0px 12px #e8c898, 20px 12px #e8c898,
+        /* Mouth */
+        4px 16px #e8c898, 8px 16px #e8c898, 12px 16px #b55, 16px 16px #e8c898,
+        0px 16px #e8c898, 20px 16px #e8c898,
+        /* Body (olive) */
+        0px 20px #e8c898, 20px 20px #e8c898, 4px 20px #353, 8px 20px #464, 12px 20px #464, 16px 20px #353,
+        0px 24px #353, 4px 24px #353, 8px 24px #464, 12px 24px #464, 16px 24px #353, 20px 24px #353,
+        0px 28px #353, 4px 28px #464, 8px 28px #575, 12px 28px #575, 16px 28px #464, 20px 28px #353,
+        4px 32px #353, 8px 32px #464, 12px 32px #464, 16px 32px #353;
+    }
+
+    /* ===== DOKI (同期) - casual, blue ===== */
+    .sprite-doki {
+      box-shadow:
+        /* Hair */
+        4px 0 #322, 8px 0 #322, 12px 0 #322, 16px 0 #322,
+        0px 4px #322, 4px 4px #322, 8px 4px #322, 12px 4px #322, 16px 4px #322, 20px 4px #322,
+        /* Face */
+        4px 8px #f0d8a8, 8px 8px #f0d8a8, 12px 8px #f0d8a8, 16px 8px #f0d8a8,
+        0px 8px #322, 20px 8px #322,
+        /* Eyes */
+        4px 12px #234, 8px 12px #f0d8a8, 12px 12px #234, 16px 12px #f0d8a8,
+        0px 12px #f0d8a8, 20px 12px #f0d8a8,
+        /* Mouth (smile) */
+        4px 16px #f0d8a8, 8px 16px #c66, 12px 16px #c66, 16px 16px #f0d8a8,
+        0px 16px #f0d8a8, 20px 16px #f0d8a8,
+        /* Body (blue) */
+        0px 20px #f0d8a8, 20px 20px #f0d8a8, 4px 20px #346, 8px 20px #457, 12px 20px #457, 16px 20px #346,
+        0px 24px #346, 4px 24px #346, 8px 24px #457, 12px 24px #457, 16px 24px #346, 20px 24px #346,
+        0px 28px #346, 4px 28px #457, 8px 28px #568, 12px 28px #568, 16px 28px #457, 20px 28px #346,
+        4px 32px #346, 8px 32px #457, 12px 32px #457, 16px 32px #346;
+    }
+
+    /* ===== PLAYER (あなた) - purple ===== */
+    .sprite-player {
+      box-shadow:
+        /* Hair */
+        4px 0 #223, 8px 0 #223, 12px 0 #223, 16px 0 #223,
+        0px 4px #223, 4px 4px #223, 8px 4px #223, 12px 4px #223, 16px 4px #223, 20px 4px #223,
+        /* Face */
+        4px 8px #e8c8a0, 8px 8px #e8c8a0, 12px 8px #e8c8a0, 16px 8px #e8c8a0,
+        0px 8px #223, 20px 8px #223,
+        /* Eyes */
+        4px 12px #234, 8px 12px #e8c8a0, 12px 12px #234, 16px 12px #e8c8a0,
+        0px 12px #e8c8a0, 20px 12px #e8c8a0,
+        /* Mouth */
+        4px 16px #e8c8a0, 8px 16px #e8c8a0, 12px 16px #e8c8a0, 16px 16px #e8c8a0,
+        0px 16px #e8c8a0, 20px 16px #e8c8a0,
+        /* Body (purple) */
+        0px 20px #e8c8a0, 20px 20px #e8c8a0, 4px 20px #436, 8px 20px #547, 12px 20px #547, 16px 20px #436,
+        0px 24px #436, 4px 24px #436, 8px 24px #547, 12px 24px #547, 16px 24px #436, 20px 24px #436,
+        0px 28px #436, 4px 28px #547, 8px 28px #658, 12px 28px #658, 16px 28px #547, 20px 28px #436,
+        4px 32px #436, 8px 32px #547, 12px 32px #547, 16px 32px #436;
+    }
+
+    /* ========== DQ-STYLE TEXT WINDOW (bottom half) ========== */
+    .text-window {
+      background: #000;
+      border: 4px solid #fff;
+      border-radius: 8px;
+      margin: 6px;
+      padding: 14px 18px;
+      min-height: 140px;
+      max-height: 200px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+    .text-window::before {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px; right: 2px; bottom: 2px;
+      border: 2px solid #aaa;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    /* Speaker name window */
+    .speaker-window {
+      background: #000;
+      border: 3px solid #fff;
+      border-radius: 6px;
+      padding: 3px 12px;
+      font-size: 13px;
+      color: #fff;
+      display: inline-block;
+      position: absolute;
+      top: -16px;
+      left: 16px;
+      z-index: 10;
+    }
+    .speaker-window::before {
+      content: '';
+      position: absolute;
+      top: 1px; left: 1px; right: 1px; bottom: 1px;
+      border: 1px solid #aaa;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .msg-text {
+      font-size: 15px;
+      line-height: 1.8;
+      color: #fff;
+      min-height: 54px;
+      letter-spacing: 1px;
+    }
+
+    /* Blinking cursor (▼) */
+    .msg-cursor {
+      display: inline-block;
+      animation: cursorBlink 0.8s step-end infinite;
+      color: #fff;
+      margin-left: 4px;
+    }
+    @keyframes cursorBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* ========== COMMAND MENU (DQ style) ========== */
+    .cmd-window {
+      background: #000;
+      border: 4px solid #fff;
+      border-radius: 8px;
+      margin: 0 6px 6px;
+      padding: 8px 4px;
+      position: relative;
+    }
+    .cmd-window::before {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px; right: 2px; bottom: 2px;
+      border: 2px solid #aaa;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .cmd-list {
+      list-style: none;
+    }
+    .cmd-item {
+      padding: 8px 16px 8px 32px;
+      font-size: 14px;
+      color: #fff;
+      cursor: pointer;
+      position: relative;
+      line-height: 1.6;
+      letter-spacing: 0.5px;
+      transition: background 0.1s;
+      border-radius: 4px;
+    }
+    .cmd-item:hover {
+      background: rgba(255,255,255,0.08);
+    }
+    .cmd-item::before {
+      content: '';
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 0; height: 0;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+      border-left: 8px solid transparent;
+      transition: border-left-color 0.1s;
+    }
+    .cmd-item.selected::before,
+    .cmd-item:hover::before {
+      border-left-color: #fff;
+    }
+    .cmd-item.selected {
+      background: rgba(255,255,255,0.05);
+    }
+    /* Selected result colors */
+    .cmd-item.result-good { color: #6f6; }
+    .cmd-item.result-bad { color: #f66; }
+    .cmd-item.result-neutral { color: #ff6; }
+
+    /* ========== STATUS BAR ========== */
+    .status-bar {
+      background: #000;
+      border: 3px solid #fff;
+      border-radius: 6px;
+      margin: 6px 6px 2px;
+      padding: 6px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 16px;
-    }
-    .game-header .turn-info {
-      font-size: 13px;
-      color: #a0a0a0;
-    }
-    .game-header .turn-info strong { color: #e94560; }
-    .game-header .time-display {
-      font-size: 13px;
-      color: #808080;
-    }
-
-    .gauge-container {
-      margin-bottom: 20px;
-    }
-    .gauge-label {
-      display: flex;
-      justify-content: space-between;
       font-size: 12px;
-      color: #808080;
-      margin-bottom: 6px;
+      position: relative;
     }
-    .gauge-bar {
-      width: 100%;
-      height: 8px;
-      background: #0f3460;
+    .status-bar::before {
+      content: '';
+      position: absolute;
+      top: 1px; left: 1px; right: 1px; bottom: 1px;
+      border: 1px solid #aaa;
       border-radius: 4px;
+      pointer-events: none;
+    }
+    .hp-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hp-label { color: #aaa; }
+    .hp-gauge {
+      width: 100px;
+      height: 8px;
+      background: #333;
+      border-radius: 2px;
       overflow: hidden;
     }
-    .gauge-fill {
+    .hp-fill {
       height: 100%;
-      background: #e94560;
-      transition: width 0.5s ease;
+      background: #4a4;
+      transition: width 0.5s, background 0.3s;
+    }
+    .hp-fill.warning { background: #da4; }
+    .hp-fill.danger { background: #d44; animation: hpPulse 0.6s infinite; }
+    @keyframes hpPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .hp-num { color: #fff; min-width: 28px; text-align: right; }
+    .turn-label { color: #aaa; }
+
+    /* ========== TITLE SCREEN ========== */
+    .title-screen {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 0;
+    }
+    .title-logo {
+      font-size: 32px;
+      color: #e94560;
+      letter-spacing: 6px;
+      margin-bottom: 8px;
+      text-shadow: 2px 2px 0 #600, 4px 4px 0 #300;
+    }
+    .title-sub {
+      font-size: 14px;
+      color: #aaa;
+      margin-bottom: 32px;
+    }
+
+    /* Title scene - meeting room miniature */
+    .title-scene {
+      width: 240px;
+      height: 160px;
+      background: #2a2a3a;
+      border: 3px solid #fff;
+      border-radius: 4px;
+      margin: 0 auto 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .title-scene .floor {
+      background: repeating-conic-gradient(#2a2a3a 0% 25%, #252535 0% 50%) 0 0 / 24px 24px;
+    }
+    .title-scene .mini-table {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 80px;
+      height: 40px;
+      background: #5a3a1a;
+      border: 2px solid #3a2a0a;
       border-radius: 4px;
     }
-    .gauge-fill.safe { background: #4a9d6f; }
-    .gauge-fill.warning { background: #e9a045; }
-    .gauge-fill.danger { background: #e94560; animation: pulse 0.8s infinite; }
-
-    .situation-box {
-      background: #0f3460;
-      border-left: 3px solid #e94560;
-      border-radius: 0 6px 6px 0;
-      padding: 16px;
-      margin-bottom: 20px;
-      min-height: 80px;
-    }
-    .situation-speaker {
-      font-size: 11px;
-      color: #e94560;
-      margin-bottom: 6px;
-      font-weight: bold;
-    }
-    .situation-text {
-      font-size: 14px;
-      color: #e0e0e0;
-      line-height: 1.7;
+    .title-scene .mini-char {
+      position: absolute;
+      width: 4px;
+      height: 4px;
     }
 
-    .choices {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .choice-btn {
-      padding: 14px 16px;
-      background: #0f3460;
-      border: 2px solid #404070;
-      color: #e0e0e0;
-      border-radius: 6px;
-      font-size: 13px;
-      line-height: 1.5;
-      cursor: pointer;
-      transition: all 0.2s;
+    .title-desc {
       text-align: left;
-    }
-    .choice-btn:hover { border-color: #e94560; background: #1a4060; }
-    .choice-btn:active { transform: scale(0.98); }
-    .choice-btn.selected-good {
-      border-color: #4a9d6f;
-      background: #0f4030;
-    }
-    .choice-btn.selected-bad {
-      border-color: #e94560;
-      background: #401a30;
-      animation: shake 0.3s;
-    }
-    .choice-btn.selected-neutral {
-      border-color: #e9a045;
-      background: #3a3020;
+      margin: 0 24px 24px;
+      line-height: 2;
+      font-size: 13px;
+      color: #ccc;
     }
 
-    .feedback-box {
-      background: #0a1628;
-      border-radius: 6px;
-      padding: 12px 16px;
-      margin-top: 12px;
-      font-size: 12px;
-      color: #a0a0a0;
-      line-height: 1.6;
-      display: none;
-    }
-    .feedback-box.show { display: block; animation: fadeIn 0.3s; }
-    .feedback-delta {
-      font-weight: bold;
-      margin-right: 4px;
-    }
-    .feedback-delta.positive { color: #4a9d6f; }
-    .feedback-delta.negative { color: #e94560; }
-    .feedback-delta.zero { color: #808080; }
-
-    .btn-next {
-      width: 100%;
-      padding: 14px;
-      background: transparent;
-      border: 2px solid #e94560;
-      color: #e94560;
-      border-radius: 6px;
-      font-size: 14px;
-      font-weight: bold;
+    .btn-start-rpg {
+      font-family: 'DotGothic16', monospace;
+      font-size: 18px;
+      color: #fff;
+      background: none;
+      border: 4px solid #fff;
+      border-radius: 8px;
+      padding: 12px 48px;
       cursor: pointer;
-      margin-top: 12px;
-      display: none;
+      position: relative;
+      letter-spacing: 4px;
       transition: all 0.2s;
     }
-    .btn-next:hover { background: #e94560; color: #1a1a2e; }
-    .btn-next.show { display: block; }
+    .btn-start-rpg::before {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px; right: 2px; bottom: 2px;
+      border: 2px solid #aaa;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .btn-start-rpg:hover { background: rgba(255,255,255,0.1); }
+    .btn-start-rpg:active { transform: scale(0.97); }
 
-    /* Result */
-    .result-screen { text-align: center; }
-    .result-screen h1 {
-      font-size: 24px;
+    /* Blinking "press" text */
+    .title-blink {
+      animation: titleBlink 1.2s step-end infinite;
+      margin-top: 24px;
+      font-size: 13px;
+      color: #888;
+    }
+    @keyframes titleBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* ========== RESULT SCREEN ========== */
+    .result-screen {
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 16px;
+    }
+    .result-banner {
+      font-size: 28px;
+      letter-spacing: 4px;
+      margin: 8px 0;
+    }
+    .result-banner.alive { color: #6f6; text-shadow: 0 0 8px #4a4; }
+    .result-banner.dead { color: #f44; text-shadow: 0 0 8px #a22; }
+
+    .result-text-window {
+      background: #000;
+      border: 4px solid #fff;
+      border-radius: 8px;
+      margin: 8px 12px;
+      padding: 14px 18px;
+      width: calc(100% - 24px);
+      position: relative;
+      font-size: 13px;
+      line-height: 1.9;
+    }
+    .result-text-window::before {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px; right: 2px; bottom: 2px;
+      border: 2px solid #aaa;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .result-stat { display: flex; justify-content: space-between; padding: 2px 0; }
+    .result-stat-label { color: #aaa; }
+    .result-stat-val { color: #fff; }
+
+    .result-rank-display {
+      font-size: 48px;
+      margin: 8px 0 4px;
       color: #e94560;
+      text-shadow: 2px 2px 0 #600;
+    }
+    .result-rank-name {
+      font-size: 14px;
+      color: #aaa;
       margin-bottom: 8px;
     }
-    .result-status {
-      font-size: 14px;
-      color: #a0a0a0;
-      margin-bottom: 24px;
+    .result-comment-text {
+      font-size: 12px;
+      color: #888;
+      margin: 0 24px 12px;
+      line-height: 1.8;
     }
-    .result-stats {
-      background: #0f3460;
-      border-radius: 8px;
-      padding: 20px;
-      margin-bottom: 20px;
-      text-align: left;
+
+    .result-cause-box {
+      background: #200;
+      border: 2px solid #f44;
+      border-radius: 6px;
+      padding: 8px 14px;
+      margin: 0 12px 12px;
+      width: calc(100% - 24px);
+      font-size: 12px;
+      display: none;
     }
-    .stat-row {
+    .result-cause-label { color: #f44; font-size: 11px; margin-bottom: 2px; }
+    .result-cause-text { color: #faa; }
+
+    .result-btns {
       display: flex;
-      justify-content: space-between;
-      padding: 8px 0;
-      font-size: 13px;
-      border-bottom: 1px solid #1a4060;
+      gap: 8px;
+      margin: 8px 12px;
+      width: calc(100% - 24px);
+      flex-direction: column;
     }
-    .stat-row:last-child { border: none; }
-    .stat-label { color: #a0a0a0; }
-    .stat-value { color: #e94560; font-weight: bold; }
-
-    .result-rank {
-      font-size: 36px;
-      color: #e94560;
-      font-weight: bold;
-      margin: 16px 0 4px;
-    }
-    .result-rank-title {
+    .btn-rpg {
+      font-family: 'DotGothic16', monospace;
       font-size: 14px;
-      color: #a0a0a0;
-      margin-bottom: 16px;
-    }
-    .result-comment {
-      font-size: 13px;
-      color: #808080;
-      font-style: italic;
-      line-height: 1.7;
-      margin-bottom: 24px;
-    }
-    .result-cause {
-      background: #401a30;
-      border: 1px solid #e94560;
+      color: #fff;
+      background: #000;
+      border: 3px solid #fff;
       border-radius: 6px;
-      padding: 12px 16px;
-      margin-bottom: 24px;
-      font-size: 13px;
-      color: #e0e0e0;
-    }
-    .result-cause .cause-label {
-      font-size: 11px;
-      color: #e94560;
-      font-weight: bold;
-      margin-bottom: 4px;
-    }
-
-    .btn-group {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    .btn-action {
-      padding: 14px;
-      border: 2px solid #e94560;
-      background: transparent;
-      color: #e94560;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: bold;
+      padding: 10px 16px;
       cursor: pointer;
-      transition: all 0.2s;
+      position: relative;
+      text-align: center;
+      letter-spacing: 2px;
+      transition: all 0.15s;
     }
-    .btn-action:hover { background: #e94560; color: #1a1a2e; }
-    .btn-action.primary {
-      background: #e94560;
-      color: #1a1a2e;
-      grid-column: 1 / -1;
+    .btn-rpg::before {
+      content: '';
+      position: absolute;
+      top: 1px; left: 1px; right: 1px; bottom: 1px;
+      border: 1px solid #aaa;
+      border-radius: 4px;
+      pointer-events: none;
     }
-    .btn-action.primary:hover { background: #f05a72; }
+    .btn-rpg:hover { background: rgba(255,255,255,0.1); }
+    .btn-rpg.primary { border-color: #e94560; color: #e94560; }
+    .btn-rpg-row { display: flex; gap: 8px; }
+    .btn-rpg-row .btn-rpg { flex: 1; }
 
-    /* Animations */
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.6; }
-    }
-    @keyframes shake {
+    /* ========== DEATH ANIMATION ========== */
+    @keyframes deathShake {
       0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-4px); }
-      75% { transform: translateX(4px); }
+      10%, 30%, 50%, 70%, 90% { transform: translateX(-3px); }
+      20%, 40%, 60%, 80% { transform: translateX(3px); }
     }
+    @keyframes deathFade {
+      0% { background: #000; }
+      25% { background: #400; }
+      50% { background: #000; }
+      75% { background: #400; }
+      100% { background: #000; }
+    }
+    .death-effect .map-view { animation: deathShake 0.5s; }
+    .death-effect .text-window { animation: deathFade 0.5s; }
 
-    @media (max-width: 360px) {
-      #game-container { padding: 24px 14px; }
-      .title-screen h1 { font-size: 24px; }
-      .choice-btn { padding: 12px; font-size: 12px; }
+    /* ========== FEEDBACK in text window ========== */
+    .feedback-inline {
+      margin-top: 8px;
+      font-size: 13px;
+      line-height: 1.8;
+      display: none;
     }
+    .feedback-inline.show { display: block; }
+    .fb-delta { font-weight: bold; }
+    .fb-positive { color: #6f6; }
+    .fb-negative { color: #f66; }
+    .fb-zero { color: #888; }
+
+    .btn-next-rpg {
+      font-family: 'DotGothic16', monospace;
+      font-size: 13px;
+      color: #fff;
+      background: none;
+      border: none;
+      cursor: pointer;
+      margin-top: 8px;
+      display: none;
+      animation: cursorBlink 0.8s step-end infinite;
+      letter-spacing: 2px;
+    }
+    .btn-next-rpg.show { display: block; }
   </style>
 </head>
 <body>
   <div id="game-container">
 
-    <!-- Title Screen -->
+    <!-- ===== TITLE SCREEN ===== -->
     <div id="title-screen" class="screen active title-screen">
-      <h1>会議サバイバル</h1>
-      <p class="subtitle">1時間の会議を生き残れ</p>
-      <p class="desc">
+      <div class="title-scene">
+        <div class="floor"></div>
+        <div class="mini-table"></div>
+        <!-- Mini characters on title -->
+        <div class="mini-char sprite-kacho" style="top:24px;left:50%;margin-left:-12px;"></div>
+        <div class="mini-char sprite-bucho" style="bottom:16px;left:50%;margin-left:-12px;"></div>
+        <div class="mini-char sprite-senpai" style="top:50%;left:20px;margin-top:-12px;"></div>
+        <div class="mini-char sprite-doki" style="top:50%;right:20px;margin-top:-12px;"></div>
+        <div class="mini-char sprite-player" style="bottom:20px;right:40px;"></div>
+      </div>
+
+      <div class="title-logo">会議サバイバル</div>
+      <div class="title-sub">- 1時間の会議を生き残れ -</div>
+
+      <div class="title-desc">
         これから1時間の定例会議が始まる。<br>
         あなたの目的はただ一つ。生き残ること。<br><br>
         正しいことを言えば評価が下がる。<br>
         黙っていれば生き延びられる。<br><br>
-        ルール: 社内評価がゼロになったら死亡。以上。
-      </p>
-      <button class="btn-start" id="btn-start">入室する</button>
+        社内評価がゼロになったら死亡。
+      </div>
+
+      <button class="btn-start-rpg" id="btn-start">にゅうしつする</button>
+      <div class="title-blink">▼ Press to Start</div>
     </div>
 
-    <!-- Game Screen -->
+    <!-- ===== GAME SCREEN ===== -->
     <div id="game-screen" class="screen game-screen">
-      <div class="game-header">
-        <div class="turn-info">第<strong id="turn-num">1</strong>ターン / 12</div>
-        <div class="time-display" id="time-display">0:00 / 1:00:00</div>
-      </div>
+      <!-- Map View -->
+      <div class="map-view" id="map-view">
+        <div class="floor"></div>
+        <div class="wall-top"></div>
+        <div class="wb">Q1 もくひょう</div>
+        <div class="wall-window left"></div>
+        <div class="wall-window right"></div>
 
-      <div class="gauge-container">
-        <div class="gauge-label">
-          <span>社内評価</span>
-          <span id="gauge-value">100</span>
+        <!-- Table -->
+        <div class="table">
+          <div class="table-item table-paper1"></div>
+          <div class="table-item table-paper2"></div>
+          <div class="table-item table-paper3"></div>
+          <div class="table-item table-cup"></div>
         </div>
-        <div class="gauge-bar">
-          <div class="gauge-fill safe" id="gauge-fill" style="width:100%"></div>
+
+        <!-- Characters -->
+        <div class="char pos-top idle" id="char-kacho">
+          <div class="speak-arrow"></div>
+          <div class="char-sprite sprite-kacho"></div>
+          <div class="char-label">かちょう</div>
+        </div>
+        <div class="char pos-left idle" id="char-senpai">
+          <div class="speak-arrow"></div>
+          <div class="char-sprite sprite-senpai"></div>
+          <div class="char-label">せんぱい</div>
+        </div>
+        <div class="char pos-right idle" id="char-doki">
+          <div class="speak-arrow"></div>
+          <div class="char-sprite sprite-doki"></div>
+          <div class="char-label">どうき</div>
+        </div>
+        <div class="char pos-bl idle" id="char-bucho">
+          <div class="speak-arrow"></div>
+          <div class="char-sprite sprite-bucho"></div>
+          <div class="char-label">ぶちょう</div>
+        </div>
+        <div class="char pos-br" id="char-player">
+          <div class="char-sprite sprite-player"></div>
+          <div class="char-label" style="color:#e94560;">あなた</div>
         </div>
       </div>
 
-      <div class="situation-box">
-        <div class="situation-speaker" id="speaker"></div>
-        <div class="situation-text" id="situation-text"></div>
+      <!-- Status Bar -->
+      <div class="status-bar">
+        <div class="hp-bar">
+          <span class="hp-label">ひょうか</span>
+          <div class="hp-gauge"><div class="hp-fill" id="hp-fill" style="width:100%"></div></div>
+          <span class="hp-num" id="hp-num">100</span>
+        </div>
+        <div class="turn-label">ターン <span id="turn-num">1</span>/12</div>
       </div>
 
-      <div class="choices" id="choices"></div>
+      <!-- Text Window -->
+      <div class="text-window" id="text-window">
+        <div class="speaker-window" id="speaker-name">かちょう</div>
+        <div class="msg-text" id="msg-text"></div>
+        <div class="feedback-inline" id="feedback-inline"></div>
+        <div class="btn-next-rpg" id="btn-next">▼ つぎへ</div>
+      </div>
 
-      <div class="feedback-box" id="feedback"></div>
-      <button class="btn-next" id="btn-next">次のターンへ</button>
+      <!-- Command Window (choices) -->
+      <div class="cmd-window" id="cmd-window" style="display:none;">
+        <ul class="cmd-list" id="cmd-list"></ul>
+      </div>
     </div>
 
-    <!-- Result Screen -->
+    <!-- ===== RESULT SCREEN ===== -->
     <div id="result-screen" class="screen result-screen">
-      <h1 id="result-title">結果</h1>
-      <p class="result-status" id="result-status"></p>
+      <div class="result-banner" id="result-banner">せいかん</div>
 
-      <div id="result-cause-box" class="result-cause" style="display:none">
-        <div class="cause-label">死因</div>
-        <div id="result-cause"></div>
-      </div>
-
-      <div class="result-stats">
-        <div class="stat-row">
-          <span class="stat-label">生存時間</span>
-          <span class="stat-value" id="stat-time"></span>
+      <div class="result-text-window">
+        <div class="result-stat">
+          <span class="result-stat-label">せいぞんじかん</span>
+          <span class="result-stat-val" id="stat-time">60分</span>
         </div>
-        <div class="stat-row">
-          <span class="stat-label">正論を言った回数</span>
-          <span class="stat-value" id="stat-seiron"></span>
+        <div class="result-stat">
+          <span class="result-stat-label">せいろん</span>
+          <span class="result-stat-val" id="stat-seiron">0回</span>
         </div>
-        <div class="stat-row">
-          <span class="stat-label">黙った回数</span>
-          <span class="stat-value" id="stat-silent"></span>
+        <div class="result-stat">
+          <span class="result-stat-label">だまった</span>
+          <span class="result-stat-val" id="stat-silent">0回</span>
         </div>
-        <div class="stat-row">
-          <span class="stat-label">最終評価</span>
-          <span class="stat-value" id="stat-final"></span>
+        <div class="result-stat">
+          <span class="result-stat-label">さいしゅうひょうか</span>
+          <span class="result-stat-val" id="stat-final">100</span>
         </div>
       </div>
 
-      <div class="result-rank" id="result-rank"></div>
-      <div class="result-rank-title" id="result-rank-title"></div>
-      <div class="result-comment" id="result-comment"></div>
+      <div id="result-cause-box" class="result-cause-box">
+        <div class="result-cause-label">しいん</div>
+        <div class="result-cause-text" id="result-cause"></div>
+      </div>
 
-      <div class="btn-group">
-        <button class="btn-action primary" id="btn-share">Xで死因をシェア</button>
-        <button class="btn-action" id="btn-retry">もう一回</button>
-        <button class="btn-action" id="btn-title">タイトルへ</button>
+      <div class="result-rank-display" id="result-rank">S</div>
+      <div class="result-rank-name" id="result-rank-title"></div>
+      <div class="result-comment-text" id="result-comment"></div>
+
+      <div class="result-btns">
+        <button class="btn-rpg primary" id="btn-share">Xでしいんをシェア</button>
+        <div class="btn-rpg-row">
+          <button class="btn-rpg" id="btn-retry">もういっかい</button>
+          <button class="btn-rpg" id="btn-title">タイトルへ</button>
+        </div>
       </div>
     </div>
   </div>
@@ -405,34 +884,34 @@
 // === SCENARIOS ===
 const SCENARIOS = [
   {
-    speaker: "課長",
+    speaker: "課長", speakerKana: "かちょう", charId: "kacho",
     text: "えー、では定例会議を始めます。まず先週の進捗報告からお願いします。",
     choices: [
-      { text: "淡々と報告する。数字だけ伝えて終わら", delta: 0, type: "neutral", feedback: "普通。可もなく不可もなく。" },
+      { text: "淡々と報告する。数字だけ伝えて終わり", delta: 0, type: "neutral", feedback: "普通。可もなく不可もなく。" },
       { text: "報告に加えて改善提案もする。データ付きで", delta: -15, type: "seiron", feedback: "正しいことを言った。が、会議の空気が微妙に変わった。報告の場で提案は求められていない。" },
       { text: "とりあえず「順調です」と言う", delta: 5, type: "silent", feedback: "正解。詳細は聞かれない。この会議で求められているのは安心材料。" }
     ]
   },
   {
-    speaker: "部長",
+    speaker: "部長", speakerKana: "ぶちょう", charId: "bucho",
     text: "DX推進の進捗はどうなってますか。先月のキックオフから何か動きは？",
     choices: [
-      { text: "正直に『キックオバ資料120枚のうち100枚がDXの宙義説明でした』と報告する", delta: -20, type: "seiron", feedback: "事実だが、部長がそのキックオフを承認した張本人。つまり部長の判断を否定したことになる。" },
+      { text: "正直に『キックオフ資料120枚のうち100枚がDXの定義説明でした』と報告する", delta: -20, type: "seiron", feedback: "事実だが、部長がそのキックオフを承認した張本人。つまり部長の判断を否定したことになる。" },
       { text: "『着実に進めております』と言う", delta: 5, type: "silent", feedback: "具体性ゼロ。だが部長は満足げにうなずいた。これが日本企業。" },
       { text: "黙って隣の人に目線を送る", delta: 0, type: "neutral", feedback: "隣の人が代わりに答えた。巻き込まれなかった。" }
     ]
   },
   {
-    speaker: "先輩",
+    speaker: "先輩", speakerKana: "せんぱい", charId: "senpai",
     text: "このExcelの集計、毎週手作業なんですけど、もっと効率的な方法ないですかね？",
     choices: [
       { text: "ChatGPTで自動化できますよ、と具体的な方法を説明する", delta: -10, type: "seiron", feedback: "先輩の20年のExcel職人芸を否定してしまった。正しいが、先輩の居場所を奪う発言。" },
-      { text: "「離しいですよね」と共感だけする", delta: 5, type: "silent", feedback: "何も解決していない。でも先輩は満足した。共感が求められていた。" },
+      { text: "『難しいですよね』と共感だけする", delta: 5, type: "silent", feedback: "何も解決していない。でも先輩は満足した。共感が求められていた。" },
       { text: "『マクロとか使えるかもしれないですね』と曖昧に返す", delta: 0, type: "neutral", feedback: "マクロという20年前の技術を提案。先輩には新鮮に聞こえたらしい。" }
     ]
   },
   {
-    speaker: "課長",
+    speaker: "課長", speakerKana: "かちょう", charId: "kacho",
     text: "来期の目標設定について意見がある人は？",
     choices: [
       { text: "データに基づいて現実的な目標を提案する。前年比5%が妥当だと数字で示す", delta: -15, type: "seiron", feedback: "正論だが、課長は前年比15%で上に出したかった。数字で論破されて困っている。" },
@@ -441,25 +920,25 @@ const SCENARIOS = [
     ]
   },
   {
-    speaker: "同期",
+    speaker: "同期", speakerKana: "どうき", charId: "doki",
     text: "この案件、自分が根回ししておいたんで、たぶん通りますよ。",
     choices: [
       { text: "『内容で勝負すべきでは？根回しで通す案件はいずれ破綻する』と指摘する", delta: -20, type: "seiron", feedback: "正論中の正論。だが同期の努力を全否定した。周囲の目が冷たい。正しさは武器にならない。" },
       { text: "『さすがだな』と流す", delta: 5, type: "silent", feedback: "同期は気分よく話を続けた。こういう一言が信頼を作る。自分にはできない芸当だが。" },
-      { text: "無言でうなずく", delta: 0, type: "neutral", feedback: "反応え薄いよ思われたが、敵は作らなかった。" }
+      { text: "無言でうなずく", delta: 0, type: "neutral", feedback: "反応が薄いと思われたが、敵は作らなかった。" }
     ]
   },
   {
-    speaker: "部長",
+    speaker: "部長", speakerKana: "ぶちょう", charId: "bucho",
     text: "AIの業務活用について、詳しい人いる？ちょっと意見聞きたいんだけど。",
     choices: [
       { text: "ここぞとばかりに社内AI活用の課題と解決策を論理的にプレゼンする", delta: -10, type: "seiron", feedback: "内容は完璧だった。だが『一人で進めすぎ』『チームで動け』と後で課長に言われた。目立ちすぎた。" },
       { text: "『少し調べたことはありますが、まだ勉強中です』と謙遜する", delta: 10, type: "silent", feedback: "社内で一番詳しいのに謙遜した。部長は『勉強熱心だな』と好印象。能力より態度が評価される世界。" },
-      { text: "『セキュリティの課詌がありまして...』と無難な懴念を述べる", delta: 0, type: "neutral", feedback: "誰でも言えることを言った。無害。" }
+      { text: "『セキュリティの課題がありまして...』と無難な懸念を述べる", delta: 0, type: "neutral", feedback: "誰でも言えることを言った。無害。" }
     ]
   },
   {
-    speaker: "課長",
+    speaker: "課長", speakerKana: "かちょう", charId: "kacho",
     text: "この件、前例がないんだけど、どう思う？",
     choices: [
       { text: "『前例がないことは却下の理由にならないと思います。データを見てください』", delta: -25, type: "seiron", feedback: "課長の判断基準そのものを否定した。会議室の温度が2度下がった。正しい。だが致命的。" },
@@ -468,34 +947,34 @@ const SCENARIOS = [
     ]
   },
   {
-    speaker: "先輩",
-    text: "Teams会議の議事録、AI��自動化できるって聞いたんだけど、どう思う？",
+    speaker: "先輩", speakerKana: "せんぱい", charId: "senpai",
+    text: "Teams会議の議事録、AIで自動化できるって聞いたんだけど、どう思う？",
     choices: [
-      { text: "『もう自分は使ってます。導入手順り説明できます』と言う", delta: -10, type: "seiron", feedback: "先輩より先に使ってたことが判明。先輩のプライドを傷つけた。教えてほしいのではなく、一緒に始めたかった。" },
+      { text: "『もう自分は使ってます。導入手順も説明できます』と言う", delta: -10, type: "seiron", feedback: "先輩より先に使ってたことが判明。先輩のプライドを傷つけた。教えてほしいのではなく、一緒に始めたかった。" },
       { text: "『手書きの方が温かみがあるって言う人もいますよね』と話を逸らす", delta: 5, type: "silent", feedback: "AI肯定派なのに反対意見を引用した。場の空気に合わせた。自分を殺した。" },
-      { text: "『いいですね、一緒に試してみましょうか』と提案する", delta: 10, type: "neutral", feedback: "先輩を立てつつ前に進める。完璧な社交辞令。リスヸにはできない芸当だが、ゲーム内ではできる。" }
+      { text: "『いいですね、一緒に試してみましょうか』と提案する", delta: 10, type: "neutral", feedback: "先輩を立てつつ前に進める。完璧な社交辞令。リス丸にはできない芸当だが、ゲーム内ではできる。" }
     ]
   },
   {
-    speaker: "部長",
-    text: "有給の取得率が低いって人事から指摘されてるんだけど、みんなちゃんと取ってる？",
+    speaker: "部長", speakerKana: "ぶちょう", charId: "bucho",
+    text: "有給の取得率が低いって人事から指摘されてるんだけど。みんなちゃんと取ってる？",
     choices: [
       { text: "『取りにくい空気があると思います。具体的には...』と本質を指摘する", delta: -15, type: "seiron", feedback: "その空気を作ってるのが部長だと暗に言ってしまった。正しい。だが部長は不機嫌になった。" },
-      { text: "『はい、計画的に取得しております』と答える", delta: 5, type: "silent", feedback: "嘘。先月有給取った翌日、課長の態度が微妙に冷たかった。でも会議ではこう㭔えるのが正解。" },
+      { text: "『はい、計画的に取得しております』と答える", delta: 5, type: "silent", feedback: "嘘。先月有給取った翌日、課長の態度が微妙に冷たかった。でも会議ではこう答えるのが正解。" },
       { text: "黙る。他の人が何か言うのを待つ", delta: 0, type: "neutral", feedback: "結局誰も本当のことを言わなかった。人事への報告は『改善に取り組んでいます』になるだろう。" }
     ]
   },
   {
-    speaker: "課長",
+    speaker: "課長", speakerKana: "かちょう", charId: "kacho",
     text: "次の四半期、何か新しい取り組みをやりたいと思うんだけど、アイデアある人？",
     choices: [
-      { text: "以前碹砕された企画を改良して再提案する。今度はデータも揃えた", delta: -20, type: "seiron", feedback: "課長は覚えていた。『それ前にも聞いたよね？』。データは完璧。でも一度却下されたものを蒸し返すのはJTCでは禁じ手。" },
+      { text: "以前粉砕された企画を改良して再提案する。今度はデータも揃えた", delta: -20, type: "seiron", feedback: "課長は覚えていた。『それ前にも聞いたよね？』。データは完璧。でも一度却下されたものを蒸し返すのはJTCでは禁じ手。" },
       { text: "『課長の方で何かお考えはありますか？』と逆質問する", delta: 10, type: "silent", feedback: "神回答。課長は自分のアイデアを語り始めた。実はこれがやりたかった。意見募集は形式。" },
-      { text: "『他部署の事例を参考にするのはどうですか』と当たり障りなく言う", delta: 5, type: "neutral", feedback: "無難。傷つかない。JTCの日常。" }
+      { text: "『他部署の事例を参考にするのはどうですか』と当たり障りなく言う", delta: 5, type: "neutral", feedback: "無難。傷つかない。前に進まない。JTCの日常。" }
     ]
   },
   {
-    speaker: "同期",
+    speaker: "同期", speakerKana: "どうき", charId: "doki",
     text: "（小声で）この会議、もう30分超えてるけど何も決まってないな。",
     choices: [
       { text: "『決まらないなら議題を整理しませんか』と全体に向けて発言する", delta: -15, type: "seiron", feedback: "ファシリテーションとしては正しい。だが課長の進行を批判したことになる。会議を仕切り直す権限は自分にない。" },
@@ -504,7 +983,7 @@ const SCENARIOS = [
     ]
   },
   {
-    speaker: "課長",
+    speaker: "課長", speakerKana: "かちょう", charId: "kacho",
     text: "では最後に、何か他にありますか？ ...なければこれで終わります。",
     choices: [
       { text: "『今日の会議で決まったことが何なのか確認させてください』", delta: -15, type: "seiron", feedback: "何も決まってないことが全員にバレた。正しい。だが課長の面目が潰れた。最後の最後で致命傷。" },
@@ -514,38 +993,18 @@ const SCENARIOS = [
   }
 ];
 
-// === RANK SYSTEM ===
 const RANKS = [
-  { min: 90, rank: "S", title: "議事録すら不要な存在感", comment: "完璧に空気を読み切った。何も変えなかったが、誰からも好かれた。それって仕事なのか？ ...まぁいい。" },
+  { min: 90, rank: "S", title: "議事録すら不要な存在感", comment: "完璧に空気を読み切った。何も変えなかったが、誰からも好かれた。それって仕事なのか？ ...まあいい。" },
   { min: 70, rank: "A", title: "中間管理職の才能", comment: "悪くない。正論を飲み込む技術は一流。でもそれ、自分を殺してるだけでは。" },
   { min: 40, rank: "B", title: "普通の社員", comment: "可もなく不可もなく。日本企業ではそれが最高の評価になることがある。" },
   { min: 1, rank: "C", title: "次の会議に呼ばれない", comment: "正しいことを言いすぎた。実力はあるのに評価されない。...自分のことだな。" },
-  { min: -999, rank: "D", title: "篾内で有名になった（悪い意味で）", comment: "正論は武器にならない。入社3年目で学んだはずなのに、まだやってる。" }
+  { min: -999, rank: "D", title: "社内で有名になった（悪い意味で）", comment: "正論は武器にならない。入社3年目で学んだはずなのに、まだやってる。" }
 ];
 
-const DEATH_CAUSES = {
-  seiron: "正論を言った",
-  all: [
-    "正論を言いすぎた",
-    "空気を読まなかった",
-    "データで上司を論破した",
-    "前例がないことを提案した",
-    "会議の無意味さを指摘した"
-  ]
-};
-
 // === GAME STATE ===
-let state = {
-  gauge: 100,
-  turn: 0,
-  seironCount: 0,
-  silentCount: 0,
-  alive: true,
-  lastDeathCause: "",
-  scenarioOrder: []
-};
+let state = { gauge: 100, turn: 0, seironCount: 0, silentCount: 0, alive: true, lastDeathCause: "", scenarioOrder: [] };
+let typewriterTimer = null;
 
-// === DOM ===
 const $ = id => document.getElementById(id);
 
 function showScreen(id) {
@@ -562,127 +1021,210 @@ function shuffleArray(arr) {
   return a;
 }
 
-function updateGauge() {
+// === TYPEWRITER EFFECT (DQ style) ===
+function typewrite(el, text, speed, callback) {
+  if (typewriterTimer) clearInterval(typewriterTimer);
+  el.textContent = '';
+  let i = 0;
+  typewriterTimer = setInterval(() => {
+    if (i < text.length) {
+      el.textContent += text[i];
+      i++;
+    } else {
+      clearInterval(typewriterTimer);
+      typewriterTimer = null;
+      if (callback) callback();
+    }
+  }, speed);
+}
+
+// === Skip typewriter on tap ===
+let typewriterCallback = null;
+function skipTypewriter(el, fullText, callback) {
+  if (typewriterTimer) {
+    clearInterval(typewriterTimer);
+    typewriterTimer = null;
+    el.textContent = fullText;
+    if (callback) callback();
+    return true;
+  }
+  return false;
+}
+
+// === UPDATE HP ===
+function updateHP() {
   const pct = Math.max(0, Math.min(100, state.gauge));
-  $('gauge-value').textContent = pct;
-  const fill = $('gauge-fill');
+  $('hp-num').textContent = pct;
+  const fill = $('hp-fill');
   fill.style.width = pct + '%';
-  fill.className = 'gauge-fill ' + (pct > 60 ? 'safe' : pct > 30 ? 'warning' : 'danger');
+  fill.className = 'hp-fill' + (pct > 60 ? '' : pct > 30 ? ' warning' : ' danger');
 }
 
-function formatTime(turn) {
-  const mins = turn * 5;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `${h}:${String(m).padStart(2, '0')}:00 / 1:00:00`;
+// === HIGHLIGHT SPEAKER ===
+function highlightSpeaker(charId) {
+  document.querySelectorAll('#map-view .char').forEach(c => c.classList.remove('speaking'));
+  const el = $('char-' + charId);
+  if (el) el.classList.add('speaking');
 }
 
+// === START GAME ===
 function startGame() {
   state = {
-    gauge: 100,
-    turn: 0,
-    seironCount: 0,
-    silentCount: 0,
-    alive: true,
-    lastDeathCause: "",
-    scenarioOrder: shuffleArray([...Array(SCENARIOS.length).keys()])
+    gauge: 100, turn: 0, seironCount: 0, silentCount: 0,
+    alive: true, lastDeathCause: "",
+    scenarioOrder: [0, ...shuffleArray([1,2,3,4,5,6,7,8,9,10]), 11]
   };
-  // Keep first and last scenarios fixed
-  state.scenarioOrder = [0, ...shuffleArray([1,2,3,4,5,6,7,8,9,10]), 11];
-
   showScreen('game-screen');
   loadTurn();
 }
 
+// === LOAD TURN ===
 function loadTurn() {
-  if (state.turn >= 12 || !state.alive) {
-    showResult();
-    return;
-  }
+  if (state.turn >= 12 || !state.alive) { showResult(); return; }
 
-  const idx = state.scenarioOrder[state.turn];
-  const scenario = SCENARIOS[idx];
+  const sc = SCENARIOS[state.scenarioOrder[state.turn]];
 
   $('turn-num').textContent = state.turn + 1;
-  $('time-display').textContent = formatTime(state.turn);
-  $('speaker').textContent = scenario.speaker;
-  $('situation-text').textContent = scenario.text;
+  $('speaker-name').textContent = sc.speakerKana;
+  highlightSpeaker(sc.charId);
+  updateHP();
 
-  // Shuffle choices
-  const shuffled = shuffleArray(scenario.choices.map((c, i) => ({ ...c, origIdx: i })));
+  // Hide UI
+  $('cmd-window').style.display = 'none';
+  $('feedback-inline').classList.remove('show');
+  $('btn-next').classList.remove('show');
 
-  const choicesEl = $('choices');
-  choicesEl.innerHTML = '';
-  shuffled.forEach(choice => {
-    const btn = document.createElement('button');
-    btn.className = 'choice-btn';
-    btn.textContent = choice.text;
-    btn.addEventListener('click', () => selectChoice(choice, btn));
-    choicesEl.appendChild(btn);
+  // Typewrite message
+  const msgEl = $('msg-text');
+  const fullText = '＊' + sc.text;
+  typewriterCallback = () => showChoices(sc);
+  typewrite(msgEl, fullText, 35, () => {
+    // Add cursor then show choices
+    msgEl.innerHTML += '<span class="msg-cursor">▼</span>';
+    setTimeout(() => showChoices(sc), 300);
   });
 
-  $('feedback').classList.remove('show');
-  $('btn-next').classList.remove('show');
-  updateGauge();
+  // Click to skip
+  $('text-window').onclick = () => {
+    if (typewriterTimer) {
+      skipTypewriter(msgEl, fullText, () => {
+        msgEl.innerHTML += '<span class="msg-cursor">▼</span>';
+        showChoices(sc);
+      });
+    }
+  };
 }
 
-function selectChoice(choice, btn) {
-  // Disable all buttons
-  document.querySelectorAll('.choice-btn').forEach(b => {
-    b.style.pointerEvents = 'none';
+function showChoices(sc) {
+  $('text-window').onclick = null;
+  const cmdWindow = $('cmd-window');
+  const cmdList = $('cmd-list');
+  cmdList.innerHTML = '';
+
+  const shuffled = shuffleArray(sc.choices.map((c, i) => ({...c, origIdx: i})));
+
+  shuffled.forEach((choice, idx) => {
+    const li = document.createElement('li');
+    li.className = 'cmd-item';
+    li.textContent = choice.text;
+    li.addEventListener('click', () => selectChoice(choice, li));
+    li.addEventListener('mouseenter', () => {
+      cmdList.querySelectorAll('.cmd-item').forEach(c => c.classList.remove('selected'));
+      li.classList.add('selected');
+    });
+    cmdList.appendChild(li);
   });
 
-  // Apply delta
-  state.gauge = Math.max(0, Math.min(100, state.gauge + choice.delta));
+  cmdWindow.style.display = 'block';
+}
 
-  // Track stats
-  if (choice.type === 'seiron') {
-    state.seironCount++;
-    state.lastDeathCause = choice.text;
-  }
+function selectChoice(choice, li) {
+  // Disable all
+  $('cmd-list').querySelectorAll('.cmd-item').forEach(c => {
+    c.style.pointerEvents = 'none';
+    c.style.opacity = '0.4';
+  });
+  li.style.opacity = '1';
+
+  // Color the selected choice
+  if (choice.delta > 0) li.classList.add('result-good');
+  else if (choice.delta < 0) li.classList.add('result-bad');
+  else li.classList.add('result-neutral');
+
+  // Apply
+  state.gauge = Math.max(0, Math.min(100, state.gauge + choice.delta));
+  if (choice.type === 'seiron') { state.seironCount++; state.lastDeathCause = choice.text; }
   if (choice.type === 'silent') state.silentCount++;
 
-  // Visual feedback
-  if (choice.delta > 0) btn.classList.add('selected-good');
-  else if (choice.delta < 0) btn.classList.add('selected-bad');
-  else btn.classList.add('selected-neutral');
+  updateHP();
 
-  // Show feedback
-  const fb = $('feedback');
-  const deltaStr = choice.delta > 0 ? `+${choice.delta}` : choice.delta === 0 ? '0' : `${choice.delta}`;
-  const deltaClass = choice.delta > 0 ? 'positive' : choice.delta < 0 ? 'negative' : 'zero';
-  fb.innerHTML = `<span class="feedback-delta ${deltaClass}">[${deltaStr}]</span> ${choice.feedback}`;
-  fb.classList.add('show');
+  // Hide cmd, show feedback in text window
+  setTimeout(() => {
+    $('cmd-window').style.display = 'none';
 
-  updateGauge();
+    const deltaStr = choice.delta > 0 ? `+${choice.delta}` : `${choice.delta}`;
+    const deltaClass = choice.delta > 0 ? 'fb-positive' : choice.delta < 0 ? 'fb-negative' : 'fb-zero';
 
-  // Check death
-  if (state.gauge <= 0) {
-    state.alive = false;
-    setTimeout(() => showResult(), 1200);
-    return;
-  }
+    const fbEl = $('feedback-inline');
+    const fbFullText = choice.feedback;
 
-  $('btn-next').classList.add('show');
+    fbEl.innerHTML = `<span class="fb-delta ${deltaClass}">[${deltaStr}]</span> `;
+    fbEl.classList.add('show');
+
+    // Typewrite feedback
+    const fbTextSpan = document.createElement('span');
+    fbEl.appendChild(fbTextSpan);
+
+    typewrite(fbTextSpan, fbFullText, 30, () => {
+      // Check death
+      if (state.gauge <= 0) {
+        state.alive = false;
+        $('game-screen').classList.add('death-effect');
+        setTimeout(() => {
+          $('game-screen').classList.remove('death-effect');
+          showResult();
+        }, 1200);
+        return;
+      }
+      $('btn-next').classList.add('show');
+    });
+
+    // Click to skip feedback
+    $('text-window').onclick = () => {
+      if (typewriterTimer) {
+        clearInterval(typewriterTimer);
+        typewriterTimer = null;
+        fbTextSpan.textContent = fbFullText;
+        if (state.gauge <= 0) {
+          state.alive = false;
+          $('game-screen').classList.add('death-effect');
+          setTimeout(() => {
+            $('game-screen').classList.remove('death-effect');
+            showResult();
+          }, 1200);
+          return;
+        }
+        $('btn-next').classList.add('show');
+      }
+    };
+  }, 400);
 }
 
 function nextTurn() {
   state.turn++;
+  $('text-window').onclick = null;
   loadTurn();
 }
 
 function showResult() {
   showScreen('result-screen');
-
   const survived = state.alive && state.turn >= 11;
   const survivalMinutes = Math.min((state.turn + 1) * 5, 60);
 
-  $('result-title').textContent = survived ? '生還' : '死亡';
-  $('result-status').textContent = survived
-    ? '1時間の会議を生き残った'
-    : `${survivalMinutes}分で死亡`;
+  const banner = $('result-banner');
+  banner.textContent = survived ? 'せいかん' : 'しぼう';
+  banner.className = 'result-banner ' + (survived ? 'alive' : 'dead');
 
-  // Death cause
   if (!survived) {
     $('result-cause-box').style.display = 'block';
     $('result-cause').textContent = state.lastDeathCause || '正論を言いすぎた';
@@ -695,29 +1237,25 @@ function showResult() {
   $('stat-silent').textContent = state.silentCount + '回';
   $('stat-final').textContent = state.gauge;
 
-  // Rank
   const rank = RANKS.find(r => state.gauge >= r.min) || RANKS[RANKS.length - 1];
   $('result-rank').textContent = rank.rank;
   $('result-rank-title').textContent = rank.title;
-  $('result-comment').textContent = `「${rank.comment}」`;
+  $('result-comment').textContent = '「' + rank.comment + '」';
 
-  // Update share button text
-  $('btn-share').textContent = survived ? 'Xで結果をシェア' : 'Xで死因をシェア';
+  $('btn-share').textContent = survived ? 'Xでけっかをシェア' : 'Xでしいんをシェア';
 }
 
 function shareResult() {
   const survived = state.alive && state.turn >= 11;
   const rank = RANKS.find(r => state.gauge >= r.min) || RANKS[RANKS.length - 1];
   const survivalMinutes = Math.min((state.turn + 1) * 5, 60);
-
   let text;
   if (survived) {
     text = `会議サバイバル ${rank.rank}ランク（評価: ${state.gauge}）\n\n正論: ${state.seironCount}回 / 黙った: ${state.silentCount}回\n1時間生き残ったが、何も変わらなかった\n\nhttps://meeting-survival.vercel.app`;
   } else {
     const cause = state.lastDeathCause || '正論を言いすぎた';
-    text = `会議サバイバル ${survivalMinutes}分で死亡\n\n死因: ${cause}\n正論の武器にならない\n\nhttps://meeting-survival.vercel.app`;
+    text = `会議サバイバル ${survivalMinutes}分で死亡\n\n死因: ${cause}\n正論は武器にならない\n\nhttps://meeting-survival.vercel.app`;
   }
-
   window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
 }
 
