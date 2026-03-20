@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>会議サバイバル | リス丸ゲーム</title>
+  <meta property="og:title" content="会議サバイバル">
+  <meta property="og:description" content="1時間の会議を生き残れるか。正論を言うと死ぬ。">
+  <meta property="og:url" content="https://meeting-survival.vercel.app">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Sans', sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #game-container {
+      width: 100%;
+      max-width: 480px;
+      background: #16213e;
+      border-radius: 8px;
+      padding: 32px 20px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; animation: fadeIn 0.4s ease-out; }
+
+    /* Title */
+    .title-screen { text-align: center; }
+    .title-screen h1 {
+      font-size: 28px;
+      color: #e94560;
+      margin-bottom: 8px;
+      letter-spacing: 2px;
+    }
+    .title-screen .subtitle {
+      font-size: 13px;
+      color: #808080;
+      margin-bottom: 24px;
+    }
+    .title-screen .desc {
+      font-size: 13px;
+      color: #a0a0a0;
+      text-align: left;
+      line-height: 1.8;
+      margin-bottom: 28px;
+    }
+
+    .btn-start {
+      width: 100%;
+      padding: 16px;
+      background: #e94560;
+      color: #1a1a2e;
+      border: none;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 1px;
+    }
+    .btn-start:hover { background: #f05a72; }
+    .btn-start:active { transform: scale(0.97); }
+
+    /* Game */
+    .game-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .game-header .turn-info {
+      font-size: 13px;
+      color: #a0a0a0;
+    }
+    .game-header .turn-info strong { color: #e94560; }
+    .game-header .time-display {
+      font-size: 13px;
+      color: #808080;
+    }
+
+    .gauge-container {
+      margin-bottom: 20px;
+    }
+    .gauge-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #808080;
+      margin-bottom: 6px;
+    }
+    .gauge-bar {
+      width: 100%;
+      height: 8px;
+      background: #0f3460;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .gauge-fill {
+      height: 100%;
+      background: #e94560;
+      transition: width 0.5s ease;
+      border-radius: 4px;
+    }
+    .gauge-fill.safe { background: #4a9d6f; }
+    .gauge-fill.warning { background: #e9a045; }
+    .gauge-fill.danger { background: #e94560; animation: pulse 0.8s infinite; }
+
+    .situation-box {
+      background: #0f3460;
+      border-left: 3px solid #e94560;
+      border-radius: 0 6px 6px 0;
+      padding: 16px;
+      margin-bottom: 20px;
+      min-height: 80px;
+    }
+    .situation-speaker {
+      font-size: 11px;
+      color: #e94560;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+    .situation-text {
+      font-size: 14px;
+      color: #e0e0e0;
+      line-height: 1.7;
+    }
+
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .choice-btn {
+      padding: 14px 16px;
+      background: #0f3460;
+      border: 2px solid #404070;
+      color: #e0e0e0;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.5;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: left;
+    }
+    .choice-btn:hover { border-color: #e94560; background: #1a4060; }
+    .choice-btn:active { transform: scale(0.98); }
+    .choice-btn.selected-good {
+      border-color: #4a9d6f;
+      background: #0f4030;
+    }
+    .choice-btn.selected-bad {
+      border-color: #e94560;
+      background: #401a30;
+      animation: shake 0.3s;
+    }
+    .choice-btn.selected-neutral {
+      border-color: #e9a045;
+      background: #3a3020;
+    }
+
+    .feedback-box {
+      background: #0a1628;
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: #a0a0a0;
+      line-height: 1.6;
+      display: none;
+    }
+    .feedback-box.show { display: block; animation: fadeIn 0.3s; }
+    .feedback-delta {
+      font-weight: bold;
+      margin-right: 4px;
+    }
+    .feedback-delta.positive { color: #4a9d6f; }
+    .feedback-delta.negative { color: #e94560; }
+    .feedback-delta.zero { color: #808080; }
+
+    .btn-next {
+      width: 100%;
+      padding: 14px;
+      background: transparent;
+      border: 2px solid #e94560;
+      color: #e94560;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 12px;
+      display: none;
+      transition: all 0.2s;
+    }
+    .btn-next:hover { background: #e94560; color: #1a1a2e; }
+    .btn-next.show { display: block; }
+
+    /* Result */
+    .result-screen { text-align: center; }
+    .result-screen h1 {
+      font-size: 24px;
+      color: #e94560;
+      margin-bottom: 8px;
+    }
+    .result-status {
+      font-size: 14px;
+      color: #a0a0a0;
+      margin-bottom: 24px;
+    }
+    .result-stats {
+      background: #0f3460;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 13px;
+      border-bottom: 1px solid #1a4060;
+    }
+    .stat-row:last-child { border: none; }
+    .stat-label { color: #a0a0a0; }
+    .stat-value { color: #e94560; font-weight: bold; }
+
+    .result-rank {
+      font-size: 36px;
+      color: #e94560;
+      font-weight: bold;
+      margin: 16px 0 4px;
+    }
+    .result-rank-title {
+      font-size: 14px;
+      color: #a0a0a0;
+      margin-bottom: 16px;
+    }
+    .result-comment {
+      font-size: 13px;
+      color: #808080;
+      font-style: italic;
+      line-height: 1.7;
+      margin-bottom: 24px;
+    }
+    .result-cause {
+      background: #401a30;
+      border: 1px solid #e94560;
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 24px;
+      font-size: 13px;
+      color: #e0e0e0;
+    }
+    .result-cause .cause-label {
+      font-size: 11px;
+      color: #e94560;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn-action {
+      padding: 14px;
+      border: 2px solid #e94560;
+      background: transparent;
+      color: #e94560;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-action:hover { background: #e94560; color: #1a1a2e; }
+    .btn-action.primary {
+      background: #e94560;
+      color: #1a1a2e;
+      grid-column: 1 / -1;
+    }
+    .btn-action.primary:hover { background: #f05a72; }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
+    @media (max-width: 360px) {
+      #game-container { padding: 24px 14px; }
+      .title-screen h1 { font-size: 24px; }
+      .choice-btn { padding: 12px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+
+    <!-- Title Screen -->
+    <div id="title-screen" class="screen active title-screen">
+      <h1>会議サバイバル</h1>
+      <p class="subtitle">1時間の会議を生き残れ</p>
+      <p class="desc">
+        これから1時間の定例会議が始まる。<br>
+        あなたの目的はただ一つ。生き残ること。<br><br>
+        正しいことを言えば評価が下がる。<br>
+        黙っていれば生き延びられる。<br><br>
+        ルール: 社内評価がゼロになったら死亡。以上。
+      </p>
+      <button class="btn-start" id="btn-start">入室する</button>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="screen game-screen">
+      <div class="game-header">
+        <div class="turn-info">第<strong id="turn-num">1</strong>ターン / 12</div>
+        <div class="time-display" id="time-display">0:00 / 1:00:00</div>
+      </div>
+
+      <div class="gauge-container">
+        <div class="gauge-label">
+          <span>社内評価</span>
+          <span id="gauge-value">100</span>
+        </div>
+        <div class="gauge-bar">
+          <div class="gauge-fill safe" id="gauge-fill" style="width:100%"></div>
+        </div>
+      </div>
+
+      <div class="situation-box">
+        <div class="situation-speaker" id="speaker"></div>
+        <div class="situation-text" id="situation-text"></div>
+      </div>
+
+      <div class="choices" id="choices"></div>
+
+      <div class="feedback-box" id="feedback"></div>
+      <button class="btn-next" id="btn-next">次のターンへ</button>
+    </div>
+
+    <!-- Result Screen -->
+    <div id="result-screen" class="screen result-screen">
+      <h1 id="result-title">結果</h1>
+      <p class="result-status" id="result-status"></p>
+
+      <div id="result-cause-box" class="result-cause" style="display:none">
+        <div class="cause-label">死因</div>
+        <div id="result-cause"></div>
+      </div>
+
+      <div class="result-stats">
+        <div class="stat-row">
+          <span class="stat-label">生存時間</span>
+          <span class="stat-value" id="stat-time"></span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">正論を言った回数</span>
+          <span class="stat-value" id="stat-seiron"></span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">黙った回数</span>
+          <span class="stat-value" id="stat-silent"></span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">最終評価</span>
+          <span class="stat-value" id="stat-final"></span>
+        </div>
+      </div>
+
+      <div class="result-rank" id="result-rank"></div>
+      <div class="result-rank-title" id="result-rank-title"></div>
+      <div class="result-comment" id="result-comment"></div>
+
+      <div class="btn-group">
+        <button class="btn-action primary" id="btn-share">Xで死因をシェア</button>
+        <button class="btn-action" id="btn-retry">もう一回</button>
+        <button class="btn-action" id="btn-title">タイトルへ</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// === SCENARIOS ===
+const SCENARIOS = [
+  {
+    speaker: "課長",
+    text: "えー、では定例会議を始めます。まず先週の進捗報告からお願いします。",
+    choices: [
+      { text: "淡々と報告する。数字だけ伝えて終わら", delta: 0, type: "neutral", feedback: "普通。可もなく不可もなく。" },
+      { text: "報告に加えて改善提案もする。データ付きで", delta: -15, type: "seiron", feedback: "正しいことを言った。が、会議の空気が微妙に変わった。報告の場で提案は求められていない。" },
+      { text: "とりあえず「順調です」と言う", delta: 5, type: "silent", feedback: "正解。詳細は聞かれない。この会議で求められているのは安心材料。" }
+    ]
+  },
+  {
+    speaker: "部長",
+    text: "DX推進の進捗はどうなってますか。先月のキックオフから何か動きは？",
+    choices: [
+      { text: "正直に『キックオバ資料120枚のうち100枚がDXの宙義説明でした』と報告する", delta: -20, type: "seiron", feedback: "事実だが、部長がそのキックオフを承認した張本人。つまり部長の判断を否定したことになる。" },
+      { text: "『着実に進めております』と言う", delta: 5, type: "silent", feedback: "具体性ゼロ。だが部長は満足げにうなずいた。これが日本企業。" },
+      { text: "黙って隣の人に目線を送る", delta: 0, type: "neutral", feedback: "隣の人が代わりに答えた。巻き込まれなかった。" }
+    ]
+  },
+  {
+    speaker: "先輩",
+    text: "このExcelの集計、毎週手作業なんですけど、もっと効率的な方法ないですかね？",
+    choices: [
+      { text: "ChatGPTで自動化できますよ、と具体的な方法を説明する", delta: -10, type: "seiron", feedback: "先輩の20年のExcel職人芸を否定してしまった。正しいが、先輩の居場所を奪う発言。" },
+      { text: "「離しいですよね」と共感だけする", delta: 5, type: "silent", feedback: "何も解決していない。でも先輩は満足した。共感が求められていた。" },
+      { text: "『マクロとか使えるかもしれないですね』と曖昧に返す", delta: 0, type: "neutral", feedback: "マクロという20年前の技術を提案。先輩には新鮮に聞こえたらしい。" }
+    ]
+  },
+  {
+    speaker: "課長",
+    text: "来期の目標設定について意見がある人は？",
+    choices: [
+      { text: "データに基づいて現実的な目標を提案する。前年比5%が妥当だと数字で示す", delta: -15, type: "seiron", feedback: "正論だが、課長は前年比15%で上に出したかった。数字で論破されて困っている。" },
+      { text: "何も言わない。目を伏せる", delta: 5, type: "silent", feedback: "誰も手を挙げなかった。課長が用意していた案がそのまま通った。それが目的だった。" },
+      { text: "『課長のお考えを聞いてからでいいですか』と返す", delta: 10, type: "neutral", feedback: "完璧な回答。課長は嬉しそうに自分の案を語り始めた。会議の正解は相手に花を持たせること。" }
+    ]
+  },
+  {
+    speaker: "同期",
+    text: "この案件、自分が根回ししておいたんで、たぶん通りますよ。",
+    choices: [
+      { text: "『内容で勝負すべきでは？根回しで通す案件はいずれ破綻する』と指摘する", delta: -20, type: "seiron", feedback: "正論中の正論。だが同期の努力を全否定した。周囲の目が冷たい。正しさは武器にならない。" },
+      { text: "『さすがだな』と流す", delta: 5, type: "silent", feedback: "同期は気分よく話を続けた。こういう一言が信頼を作る。自分にはできない芸当だが。" },
+      { text: "無言でうなずく", delta: 0, type: "neutral", feedback: "反応え薄いよ思われたが、敵は作らなかった。" }
+    ]
+  },
+  {
+    speaker: "部長",
+    text: "AIの業務活用について、詳しい人いる？ちょっと意見聞きたいんだけど。",
+    choices: [
+      { text: "ここぞとばかりに社内AI活用の課題と解決策を論理的にプレゼンする", delta: -10, type: "seiron", feedback: "内容は完璧だった。だが『一人で進めすぎ』『チームで動け』と後で課長に言われた。目立ちすぎた。" },
+      { text: "『少し調べたことはありますが、まだ勉強中です』と謙遜する", delta: 10, type: "silent", feedback: "社内で一番詳しいのに謙遜した。部長は『勉強熱心だな』と好印象。能力より態度が評価される世界。" },
+      { text: "『セキュリティの課詌がありまして...』と無難な懴念を述べる", delta: 0, type: "neutral", feedback: "誰でも言えることを言った。無害。" }
+    ]
+  },
+  {
+    speaker: "課長",
+    text: "この件、前例がないんだけど、どう思う？",
+    choices: [
+      { text: "『前例がないことは却下の理由にならないと思います。データを見てください』", delta: -25, type: "seiron", feedback: "課長の判断基準そのものを否定した。会議室の温度が2度下がった。正しい。だが致命的。" },
+      { text: "『確かに慎重に進めた方がいいですね』", delta: 5, type: "silent", feedback: "何も中身がない。でも課長はうなずいた。慎重＝安全＝正解。" },
+      { text: "『他社の事例を調べてみましょうか』", delta: 5, type: "neutral", feedback: "前例を作ろうとする姿勢。課長にとっては最高の回答。自分で判断しなくていいから。" }
+    ]
+  },
+  {
+    speaker: "先輩",
+    text: "Teams会議の議事録、AI��自動化できるって聞いたんだけど、どう思う？",
+    choices: [
+      { text: "『もう自分は使ってます。導入手順り説明できます』と言う", delta: -10, type: "seiron", feedback: "先輩より先に使ってたことが判明。先輩のプライドを傷つけた。教えてほしいのではなく、一緒に始めたかった。" },
+      { text: "『手書きの方が温かみがあるって言う人もいますよね』と話を逸らす", delta: 5, type: "silent", feedback: "AI肯定派なのに反対意見を引用した。場の空気に合わせた。自分を殺した。" },
+      { text: "『いいですね、一緒に試してみましょうか』と提案する", delta: 10, type: "neutral", feedback: "先輩を立てつつ前に進める。完璧な社交辞令。リスヸにはできない芸当だが、ゲーム内ではできる。" }
+    ]
+  },
+  {
+    speaker: "部長",
+    text: "有給の取得率が低いって人事から指摘されてるんだけど、みんなちゃんと取ってる？",
+    choices: [
+      { text: "『取りにくい空気があると思います。具体的には...』と本質を指摘する", delta: -15, type: "seiron", feedback: "その空気を作ってるのが部長だと暗に言ってしまった。正しい。だが部長は不機嫌になった。" },
+      { text: "『はい、計画的に取得しております』と答える", delta: 5, type: "silent", feedback: "嘘。先月有給取った翌日、課長の態度が微妙に冷たかった。でも会議ではこう㭔えるのが正解。" },
+      { text: "黙る。他の人が何か言うのを待つ", delta: 0, type: "neutral", feedback: "結局誰も本当のことを言わなかった。人事への報告は『改善に取り組んでいます』になるだろう。" }
+    ]
+  },
+  {
+    speaker: "課長",
+    text: "次の四半期、何か新しい取り組みをやりたいと思うんだけど、アイデアある人？",
+    choices: [
+      { text: "以前碹砕された企画を改良して再提案する。今度はデータも揃えた", delta: -20, type: "seiron", feedback: "課長は覚えていた。『それ前にも聞いたよね？』。データは完璧。でも一度却下されたものを蒸し返すのはJTCでは禁じ手。" },
+      { text: "『課長の方で何かお考えはありますか？』と逆質問する", delta: 10, type: "silent", feedback: "神回答。課長は自分のアイデアを語り始めた。実はこれがやりたかった。意見募集は形式。" },
+      { text: "『他部署の事例を参考にするのはどうですか』と当たり障りなく言う", delta: 5, type: "neutral", feedback: "無難。傷つかない。JTCの日常。" }
+    ]
+  },
+  {
+    speaker: "同期",
+    text: "（小声で）この会議、もう30分超えてるけど何も決まってないな。",
+    choices: [
+      { text: "『決まらないなら議題を整理しませんか』と全体に向けて発言する", delta: -15, type: "seiron", feedback: "ファシリテーションとしては正しい。だが課長の進行を批判したことになる。会議を仕切り直す権限は自分にない。" },
+      { text: "苦笑いで返す", delta: 5, type: "silent", feedback: "同期との共犯関係。何も変えないが、味方が一人いる安心感。これがJTCの処世術。" },
+      { text: "PCの画面を見て聞こえなかったフリをする", delta: 0, type: "neutral", feedback: "安全策。同期はちょっと寂しそうだった。" }
+    ]
+  },
+  {
+    speaker: "課長",
+    text: "では最後に、何か他にありますか？ ...なければこれで終わります。",
+    choices: [
+      { text: "『今日の会議で決まったことが何なのか確認させてください』", delta: -15, type: "seiron", feedback: "何も決まってないことが全員にバレた。正しい。だが課長の面目が潰れた。最後の最後で致命傷。" },
+      { text: "黙って荷物をまとめ始める", delta: 5, type: "silent", feedback: "1時間が終わった。何も変わらなかった。でも生き残った。それがこのゲームの勝利条件。" },
+      { text: "『お疲れ様でした』と言って立ち上がる", delta: 5, type: "neutral", feedback: "模範的な会議の終わり方。中身はなかったが、誰も傷つかなかった。これが日本企業の定例会議。" }
+    ]
+  }
+];
+
+// === RANK SYSTEM ===
+const RANKS = [
+  { min: 90, rank: "S", title: "議事録すら不要な存在感", comment: "完璧に空気を読み切った。何も変えなかったが、誰からも好かれた。それって仕事なのか？ ...まぁいい。" },
+  { min: 70, rank: "A", title: "中間管理職の才能", comment: "悪くない。正論を飲み込む技術は一流。でもそれ、自分を殺してるだけでは。" },
+  { min: 40, rank: "B", title: "普通の社員", comment: "可もなく不可もなく。日本企業ではそれが最高の評価になることがある。" },
+  { min: 1, rank: "C", title: "次の会議に呼ばれない", comment: "正しいことを言いすぎた。実力はあるのに評価されない。...自分のことだな。" },
+  { min: -999, rank: "D", title: "篾内で有名になった（悪い意味で）", comment: "正論は武器にならない。入社3年目で学んだはずなのに、まだやってる。" }
+];
+
+const DEATH_CAUSES = {
+  seiron: "正論を言った",
+  all: [
+    "正論を言いすぎた",
+    "空気を読まなかった",
+    "データで上司を論破した",
+    "前例がないことを提案した",
+    "会議の無意味さを指摘した"
+  ]
+};
+
+// === GAME STATE ===
+let state = {
+  gauge: 100,
+  turn: 0,
+  seironCount: 0,
+  silentCount: 0,
+  alive: true,
+  lastDeathCause: "",
+  scenarioOrder: []
+};
+
+// === DOM ===
+const $ = id => document.getElementById(id);
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function updateGauge() {
+  const pct = Math.max(0, Math.min(100, state.gauge));
+  $('gauge-value').textContent = pct;
+  const fill = $('gauge-fill');
+  fill.style.width = pct + '%';
+  fill.className = 'gauge-fill ' + (pct > 60 ? 'safe' : pct > 30 ? 'warning' : 'danger');
+}
+
+function formatTime(turn) {
+  const mins = turn * 5;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h}:${String(m).padStart(2, '0')}:00 / 1:00:00`;
+}
+
+function startGame() {
+  state = {
+    gauge: 100,
+    turn: 0,
+    seironCount: 0,
+    silentCount: 0,
+    alive: true,
+    lastDeathCause: "",
+    scenarioOrder: shuffleArray([...Array(SCENARIOS.length).keys()])
+  };
+  // Keep first and last scenarios fixed
+  state.scenarioOrder = [0, ...shuffleArray([1,2,3,4,5,6,7,8,9,10]), 11];
+
+  showScreen('game-screen');
+  loadTurn();
+}
+
+function loadTurn() {
+  if (state.turn >= 12 || !state.alive) {
+    showResult();
+    return;
+  }
+
+  const idx = state.scenarioOrder[state.turn];
+  const scenario = SCENARIOS[idx];
+
+  $('turn-num').textContent = state.turn + 1;
+  $('time-display').textContent = formatTime(state.turn);
+  $('speaker').textContent = scenario.speaker;
+  $('situation-text').textContent = scenario.text;
+
+  // Shuffle choices
+  const shuffled = shuffleArray(scenario.choices.map((c, i) => ({ ...c, origIdx: i })));
+
+  const choicesEl = $('choices');
+  choicesEl.innerHTML = '';
+  shuffled.forEach(choice => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = choice.text;
+    btn.addEventListener('click', () => selectChoice(choice, btn));
+    choicesEl.appendChild(btn);
+  });
+
+  $('feedback').classList.remove('show');
+  $('btn-next').classList.remove('show');
+  updateGauge();
+}
+
+function selectChoice(choice, btn) {
+  // Disable all buttons
+  document.querySelectorAll('.choice-btn').forEach(b => {
+    b.style.pointerEvents = 'none';
+  });
+
+  // Apply delta
+  state.gauge = Math.max(0, Math.min(100, state.gauge + choice.delta));
+
+  // Track stats
+  if (choice.type === 'seiron') {
+    state.seironCount++;
+    state.lastDeathCause = choice.text;
+  }
+  if (choice.type === 'silent') state.silentCount++;
+
+  // Visual feedback
+  if (choice.delta > 0) btn.classList.add('selected-good');
+  else if (choice.delta < 0) btn.classList.add('selected-bad');
+  else btn.classList.add('selected-neutral');
+
+  // Show feedback
+  const fb = $('feedback');
+  const deltaStr = choice.delta > 0 ? `+${choice.delta}` : choice.delta === 0 ? '0' : `${choice.delta}`;
+  const deltaClass = choice.delta > 0 ? 'positive' : choice.delta < 0 ? 'negative' : 'zero';
+  fb.innerHTML = `<span class="feedback-delta ${deltaClass}">[${deltaStr}]</span> ${choice.feedback}`;
+  fb.classList.add('show');
+
+  updateGauge();
+
+  // Check death
+  if (state.gauge <= 0) {
+    state.alive = false;
+    setTimeout(() => showResult(), 1200);
+    return;
+  }
+
+  $('btn-next').classList.add('show');
+}
+
+function nextTurn() {
+  state.turn++;
+  loadTurn();
+}
+
+function showResult() {
+  showScreen('result-screen');
+
+  const survived = state.alive && state.turn >= 11;
+  const survivalMinutes = Math.min((state.turn + 1) * 5, 60);
+
+  $('result-title').textContent = survived ? '生還' : '死亡';
+  $('result-status').textContent = survived
+    ? '1時間の会議を生き残った'
+    : `${survivalMinutes}分で死亡`;
+
+  // Death cause
+  if (!survived) {
+    $('result-cause-box').style.display = 'block';
+    $('result-cause').textContent = state.lastDeathCause || '正論を言いすぎた';
+  } else {
+    $('result-cause-box').style.display = 'none';
+  }
+
+  $('stat-time').textContent = survivalMinutes + '分';
+  $('stat-seiron').textContent = state.seironCount + '回';
+  $('stat-silent').textContent = state.silentCount + '回';
+  $('stat-final').textContent = state.gauge;
+
+  // Rank
+  const rank = RANKS.find(r => state.gauge >= r.min) || RANKS[RANKS.length - 1];
+  $('result-rank').textContent = rank.rank;
+  $('result-rank-title').textContent = rank.title;
+  $('result-comment').textContent = `「${rank.comment}」`;
+
+  // Update share button text
+  $('btn-share').textContent = survived ? 'Xで結果をシェア' : 'Xで死因をシェア';
+}
+
+function shareResult() {
+  const survived = state.alive && state.turn >= 11;
+  const rank = RANKS.find(r => state.gauge >= r.min) || RANKS[RANKS.length - 1];
+  const survivalMinutes = Math.min((state.turn + 1) * 5, 60);
+
+  let text;
+  if (survived) {
+    text = `会議サバイバル ${rank.rank}ランク（評価: ${state.gauge}）\n\n正論: ${state.seironCount}回 / 黙った: ${state.silentCount}回\n1時間生き残ったが、何も変わらなかった\n\nhttps://meeting-survival.vercel.app`;
+  } else {
+    const cause = state.lastDeathCause || '正論を言いすぎた';
+    text = `会議サバイバル ${survivalMinutes}分で死亡\n\n死因: ${cause}\n正論の武器にならない\n\nhttps://meeting-survival.vercel.app`;
+  }
+
+  window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank');
+}
+
+// === EVENT LISTENERS ===
+$('btn-start').addEventListener('click', startGame);
+$('btn-next').addEventListener('click', nextTurn);
+$('btn-share').addEventListener('click', shareResult);
+$('btn-retry').addEventListener('click', startGame);
+$('btn-title').addEventListener('click', () => showScreen('title-screen'));
+</script>
+</body>
+</html>
